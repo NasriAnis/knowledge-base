@@ -1,0 +1,67 @@
+Step 1: Find the Starting Address of "nt" (Equivalent to "lm" in WinDbg)
+The Windows kernel (ntoskrnl.exe) is loaded in the high virtual address space, typically starting around 0xfffff800`00000000 (or similar due to ASLR, but often deterministic in VMs). It begins with the "MZ" DOS header signature (0x4D5A in hex).
+
+In GDB, search kernel memory for the "MZ" bytes:text(gdb) find /b 0xfffff80000000000, 0xffffffff00000000, 0x4D, 0x5A
+This searches byte-by-byte from 0xfffff80000000000 to 0xffffffff00000000 (common kernel VA range).
+Output will show addresses like: 0xfffff80002200000 (the first hit is usually the nt base, as it's the primary kernel image; ignore later hits for other modules).
+Note the address (e.g., 0xfffff80002200000)—this is your <nt_base>. If no hits, widen the range (e.g., start at 0xffff800000000000) or verify with a guest command (in Windows guest elevated PowerShell: (Get-Process -Id 4).Modules | Where-Object {$_.ModuleName -eq "ntoskrnl.exe"} | Select-Object BaseAddress—convert to hex).
+
+
+Step 2: Get CR3 and Manually Walk the Page Tables (Equivalent to "!pte <nt_base>")
+
+Break into the kernel if not already: Ctrl+C.
+Get the PML4 physical base from CR3:text(gdb) print/x $cr3
+Output: e.g., $1 = 0x1a7000 (this is the full CR3; the PML4 base is CR3 & 0xfffffffffffff000, ignoring low bits for PCID/ASID).
+
+Now, for your <nt_base> VA (e.g., 0xfffff80002200000), extract the page table indices (shift right and mask):
+PML4 index: (VA >> 39) & 0x1ff
+PDPT index: (VA >> 30) & 0x1ff
+PD index: (VA >> 21) & 0x1ff
+PT index: (VA >> 12) & 0x1ff
+Use GDB to calculate (replace <nt_base> with your hex value):text(gdb) print/x (<nt_base> >> 39) & 0x1ff   # PML4 index, e.g., 0x1ff (511 for kernel)
+(gdb) print/x (<nt_base> >> 30) & 0x1ff   # PDPT index
+(gdb) print/x (<nt_base> >> 21) & 0x1ff   # PD index
+(gdb) print/x (<nt_base> >> 12) & 0x1ff   # PT index
+
+Compute PML4E physical address: pml4_base = $cr3 & 0xfffffffffffff000; pml4e_phys = pml4_base + (pml4_index * 8)text(gdb) print/x ($cr3 & 0xfffffffffffff000) + (<pml4_index> * 8)
+Read the PML4E value from physical memory (using QEMU monitor, as GDB's "x" reads virtual):text(gdb) monitor xp /1gx <pml4e_phys>
+Output: e.g., 0xXXXXXX: 0x0000000001a71063 (this is your PML4E value, aka "PXE contains" in the lab).
+
+(Optional: Continue the walk for full !pte equivalent)
+PDPT base phys = PML4E & 0xfffffffffffff000
+PDPTE phys = PDPT base + (PDPT index * 8)
+Read: monitor xp /1gx <pdpte_phys> → PDPTE value
+PD base = PDPTE & 0xfffffffffffff000
+PDE phys = PD base + (PD index * 8)
+Read: monitor xp /1gx <pde_phys> → PDE value
+PT base = PDE & 0xfffffffffffff000 (or if PS=1 in PDE, it's a 2MB page)
+PTE phys = PT base + (PT index * 8)
+Read: monitor xp /1gx <pte_phys> → PTE value
+Final phys page = PTE & 0xfffffffffffff000 + (VA & 0xfff)
+
+
+Step 3: Analyze the PML4E as a PML4E (PXE)
+The value you read (e.g., 0x0000000001a71063) is a 64-bit PML4 Entry. Break it down in hex/binary to inspect fields.
+
+In GDB, view in binary for bits:text(gdb) print/t <pml4e_value>   # Binary output, e.g., ...01100011
+Or manually: Convert hex to binary (use Python in your host terminal: bin(0x1a71063)).
+
+
+Step 4: Which of the P, R/W, U/S, and XD Bits Are Set?
+From the PML4E binary (least significant bit 0 to most 63):
+
+P (Present): Bit 0 – Usually 1 (set) if mapped.
+R/W (Read/Write): Bit 1 – Usually 1 (set) for kernel (write allowed).
+U/S (User/Supervisor): Bit 2 – Usually 0 (not set) for kernel (supervisor-only).
+XD (eXecute Disable): Bit 63 – Often 0 (not set) for executable kernel code, but check your value.
+
+Example: For 0x1a71063 binary ends with ...011 (bits 2:0 = 011 → P=1, R/W=1, U/S=0); bit 63=0 → XD not set.
+Step 5: Physical Address of the PDPT
+
+The PDPT physical base is encoded in PML4E bits 51:12 (PFN shifted left by 12).
+Calculate in GDB:text(gdb) print/x <pml4e_value> & 0xfffffffffffff000
+Output: e.g., 0x1a71000 (this is the physical address of the PDPT).
+
+
+Save your PML4E value and full walk output (like the screenshot's !pte dump) for later labs—copy-paste from GDB.
+If your indices lead to not-present entries (bit 0=0), the address might not be mapped yet; try a different kernel VA or reboot the VM. For issues (e.g., invalid phys reads), ensure the VM is broken (paused) and share your CR3/VA/values. This should match the lab's intent!

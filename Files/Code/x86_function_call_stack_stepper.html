@@ -1,0 +1,209 @@
+
+<h2 class="sr-only">Step-by-step x86 function call stack visualization — 11 interactive steps from push args to caller cleanup</h2>
+<style>
+.sw{padding:.75rem 0;font-family:var(--font-sans,sans-serif)}
+.sw-head{margin-bottom:10px}
+.sw-num{font-size:11px;color:var(--color-text-secondary);margin-bottom:3px}
+.sw-title{font-size:16px;font-weight:500;color:var(--color-text-primary)}
+.sw-body{display:flex;gap:18px;align-items:flex-start}
+.sw-stack{flex:0 0 auto}
+.sw-info{flex:1;min-width:0}
+.sw-box{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:9px 12px;margin-bottom:9px}
+.sw-bt{font-size:10px;font-weight:500;letter-spacing:.07em;color:var(--color-text-tertiary);margin-bottom:7px}
+.sw-rr{display:flex;gap:9px;align-items:baseline;margin-bottom:3px}
+.sw-rn{font-family:var(--font-mono,monospace);font-size:11px;font-weight:500;color:var(--color-text-secondary);width:28px}
+.sw-rv{font-family:var(--font-mono,monospace);font-size:11px;color:var(--color-text-primary)}
+.sw-asmline{font-family:var(--font-mono,monospace);font-size:11px;color:var(--color-text-tertiary);line-height:1.65;padding:1px 5px;border-radius:3px;white-space:pre}
+.sw-asmline.act{background:var(--color-background-warning);color:var(--color-text-warning)}
+.sw-asmline.act::before{content:'▶ '}
+.sw-crow{display:flex;align-items:center;height:32px}
+.sw-ptr{width:56px;text-align:right;font-family:var(--font-mono,monospace);font-size:10px;font-weight:500;padding-right:5px;white-space:nowrap}
+.sw-addr{width:62px;font-family:var(--font-mono,monospace);font-size:9px;color:var(--color-text-tertiary);text-align:right;padding-right:6px}
+.sw-cell{width:124px;height:24px;border:0.5px solid;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono,monospace);font-size:10px;transition:background .25s,border-color .25s,color .25s}
+.sw-lbl{padding-left:6px;font-size:10px;color:var(--color-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100px}
+.sw-desc{margin-top:10px;padding:9px 13px;background:var(--color-background-secondary);border-left:2px solid var(--color-border-secondary);border-radius:0 var(--border-radius-md) var(--border-radius-md) 0;font-size:12px;color:var(--color-text-secondary);line-height:1.6}
+.sw-nav{display:flex;align-items:center;gap:10px;margin-top:10px}
+.sw-nav button{font-size:12px;padding:5px 13px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);cursor:pointer}
+.sw-nav button:hover{background:var(--color-background-secondary)}
+.sw-nav button:disabled{opacity:.35;cursor:default}
+.sw-dots{display:flex;gap:4px;flex:1;justify-content:center}
+.sw-dot{width:6px;height:6px;border-radius:50%;transition:background .2s}
+.sw-sh{font-size:9px;color:var(--color-text-tertiary);padding-left:118px;margin-bottom:2px;letter-spacing:.04em}
+</style>
+
+<div class="sw">
+  <div class="sw-head">
+    <div class="sw-num" id="sw-num">Step 1 / 11</div>
+    <div class="sw-title" id="sw-title">Before the call</div>
+  </div>
+  <div class="sw-body">
+    <div class="sw-stack">
+      <div class="sw-sh">HIGH ADDR ↑</div>
+      <div id="sw-rows"></div>
+      <div class="sw-sh" style="margin-top:3px">LOW ADDR ↓</div>
+    </div>
+    <div class="sw-info">
+      <div class="sw-box">
+        <div class="sw-bt">REGISTERS</div>
+        <div class="sw-rr"><span class="sw-rn">EIP</span><span class="sw-rv" id="sw-eip">-</span></div>
+        <div class="sw-rr"><span class="sw-rn">ESP</span><span class="sw-rv" id="sw-esp">-</span></div>
+        <div class="sw-rr"><span class="sw-rn">EBP</span><span class="sw-rv" id="sw-ebp">-</span></div>
+        <div class="sw-rr"><span class="sw-rn">EAX</span><span class="sw-rv" id="sw-eax">-</span></div>
+      </div>
+      <div class="sw-box">
+        <div class="sw-bt">ASSEMBLY</div>
+        <div id="sw-asm"></div>
+      </div>
+    </div>
+  </div>
+  <div class="sw-desc" id="sw-desc"></div>
+  <div class="sw-nav">
+    <button id="sw-prev" onclick="swM(-1)">← Prev</button>
+    <div class="sw-dots" id="sw-dots"></div>
+    <button id="sw-next" onclick="swM(1)">Next →</button>
+  </div>
+</div>
+
+<script>
+(function(){
+const dk=window.matchMedia('(prefers-color-scheme:dark)').matches;
+const P={
+  gray:  dk?['#2C2C2A','#5F5E5A','#B4B2A9']:['#F1EFE8','#888780','#444441'],
+  amber: dk?['#412402','#BA7517','#FAC775']:['#FAEEDA','#EF9F27','#633806'],
+  red:   dk?['#501313','#A32D2D','#F7C1C1']:['#FCEBEB','#E24B4A','#791F1F'],
+  purp:  dk?['#26215C','#534AB7','#CECBF6']:['#EEEDFE','#7F77DD','#3C3489'],
+  teal:  dk?['#04342C','#0F6E56','#9FE1CB']:['#E1F5EE','#1D9E75','#085041'],
+  empty: ['transparent','var(--color-border-tertiary)','var(--color-text-tertiary)']
+};
+const ADR=['BFFF1C','BFFF18','BFFF14','BFFF10','BFFF0C','BFFF08','BFFF04','BFFF00'];
+const ASM=[
+  '; caller',           // 0
+  'push  2    ; b',     // 1
+  'push  1    ; a',     // 2
+  'call  add',          // 3
+  'add   esp, 8',       // 4
+  '',                   // 5
+  'add:',               // 6
+  '  push  ebp',        // 7
+  '  mov   ebp, esp',   // 8
+  '  sub   esp, 8',     // 9
+  '',                   // 10
+  '  mov   eax, [ebp+8]',   // 11
+  '  sub   eax, [ebp+12]',  // 12
+  '',                   // 13
+  '  leave',            // 14
+  '  ret',              // 15
+];
+const g=(v,l,c)=>({v,l,c});
+const S=[
+  {title:'Before the call',act:-1,er:0,br:null,
+   eip:'0x08048350',esp:'0xBFFF1C',ebp:'0xBFFF2C',eax:'0x00000000',
+   desc:"Execution is in the caller. The stack holds the caller's frame. ESP points to its top. EBP is anchored into the caller's frame (higher up, not shown). Nothing has been set up for add() yet.",
+   cells:[g('[ ... ]','caller frame','gray'),null,null,null,null,null,null,null]},
+
+  {title:'push 2  —  arg b',act:1,er:1,br:null,
+   eip:'0x08048354',esp:'0xBFFF18',ebp:'0xBFFF2C',eax:'0x00000000',
+   desc:"cdecl convention pushes arguments right-to-left. b = 2 goes first. The CPU decrements ESP by 4, then writes 2 at the new [ESP]. Stack grows downward — ESP moved from 0xBFFF1C to 0xBFFF18.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','arg b = 2','amber'),null,null,null,null,null,null]},
+
+  {title:'push 1  —  arg a',act:2,er:2,br:null,
+   eip:'0x08048358',esp:'0xBFFF14',ebp:'0xBFFF2C',eax:'0x00000000',
+   desc:"a = 1 pushed second. With right-to-left order, a ends up at the lower address. The callee will find a at [EBP+8] and b at [EBP+12] once the frame is set up.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','arg b = 2','amber'),g('0x00000001','arg a = 1','amber'),null,null,null,null,null]},
+
+  {title:'call add  —  push EIP + jump',act:3,er:3,br:null,
+   eip:'0x0804840A',esp:'0xBFFF10',ebp:'0xBFFF2C',eax:'0x00000000',
+   desc:"CALL does two things atomically: (1) pushes the return address — the address of the instruction right after CALL — onto the stack; (2) sets EIP to add(). Without this saved address, the CPU could never come back.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','arg b = 2','amber'),g('0x00000001','arg a = 1','amber'),g('0x0804835C','↩ return addr','red'),null,null,null,null]},
+
+  {title:'push ebp  —  prologue ①',act:7,er:4,br:null,
+   eip:'0x0804840A',esp:'0xBFFF0C',ebp:'0xBFFF2C',eax:'0x00000000',
+   desc:"We are inside add(). The very first instruction: save the caller's EBP. It points to the caller's stack frame. If we overwrote it without saving, returning would corrupt the caller's entire local variable layout.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','arg b = 2','amber'),g('0x00000001','arg a = 1','amber'),g('0x0804835C','↩ return addr','red'),g('0xBFFF2C','saved EBP','purp'),null,null,null]},
+
+  {title:'mov ebp, esp  —  prologue ②',act:8,er:4,br:4,
+   eip:'0x0804840B',esp:'0xBFFF0C',ebp:'0xBFFF0C',eax:'0x00000000',
+   desc:"EBP = ESP. EBP is now anchored here and will NOT move for the rest of add(). This gives stable, compile-time-known offsets: a is always at [EBP+8], b at [EBP+12] — no matter how much ESP moves for locals.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','[EBP+12] b','amber'),g('0x00000001','[EBP+8]  a','amber'),g('0x0804835C','[EBP+4]  ↩ret','red'),g('0xBFFF2C','[EBP+0]  EBP','purp'),null,null,null]},
+
+  {title:'sub esp, 8  —  prologue ③',act:9,er:6,br:4,
+   eip:'0x0804840D',esp:'0xBFFF04',ebp:'0xBFFF0C',eax:'0x00000000',
+   desc:"ESP -= 8 to reserve space for two 4-byte local variables. The memory is uninitialized — just reserved. Locals live at [EBP-4] and [EBP-8]. EBP stays fixed. This is how the compiler 'allocates' locals: just move ESP.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','[EBP+12] b','amber'),g('0x00000001','[EBP+8]  a','amber'),g('0x0804835C','[EBP+4]  ↩ret','red'),g('0xBFFF2C','[EBP+0]  EBP','purp'),g('?????','[EBP-4]  local1','teal'),g('?????','[EBP-8]  local2','teal'),null]},
+
+  {title:'Function body executes',act:11,er:6,br:4,
+   eip:'0x08048412',esp:'0xBFFF04',ebp:'0xBFFF0C',eax:'0xFFFFFFFF',
+   desc:"The function reads a=1 from [EBP+8] into EAX, then subtracts b=2 via [EBP+12]. Result: 1-2 = -1 = 0xFFFFFFFF in two's complement. Return value is placed in EAX — the standard return value register.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','[EBP+12] b','amber'),g('0x00000001','[EBP+8]  a','amber'),g('0x0804835C','[EBP+4]  ↩ret','red'),g('0xBFFF2C','[EBP+0]  EBP','purp'),g('0x00000001','[EBP-4]  local1','teal'),g('0x00000000','[EBP-8]  local2','teal'),null]},
+
+  {title:'leave  —  epilogue',act:14,er:3,br:null,
+   eip:'0x08048418',esp:'0xBFFF10',ebp:'0xBFFF2C',eax:'0xFFFFFFFF',
+   desc:"LEAVE = 'mov esp, ebp' + 'pop ebp'. Step 1: ESP = EBP, which instantly discards all locals. Step 2: old EBP is popped off, restoring the caller's frame pointer. The entire stack frame for add() is gone in two instructions.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','arg b = 2','amber'),g('0x00000001','arg a = 1','amber'),g('0x0804835C','↩ return addr','red'),null,null,null,null]},
+
+  {title:'ret  —  jump back to caller',act:15,er:2,br:null,
+   eip:'0x0804835C',esp:'0xBFFF14',ebp:'0xBFFF2C',eax:'0xFFFFFFFF',
+   desc:"RET pops the top of the stack directly into EIP. The saved return address 0x0804835C is consumed and the CPU jumps there instantly — right back into the caller, at the instruction immediately after CALL.",
+   cells:[g('[ ... ]','caller frame','gray'),g('0x00000002','arg b = 2','amber'),g('0x00000001','arg a = 1','amber'),null,null,null,null,null]},
+
+  {title:'add esp, 8  —  caller cleans up',act:4,er:0,br:null,
+   eip:'0x0804835C',esp:'0xBFFF1C',ebp:'0xBFFF2C',eax:'0xFFFFFFFF',
+   desc:"cdecl: the CALLER removes the arguments (unlike stdcall where the callee does it). ESP += 8 (2 args × 4 bytes). Stack is fully restored to its pre-call state. Return value -1 (0xFFFFFFFF) is ready in EAX.",
+   cells:[g('[ ... ]','caller frame','gray'),null,null,null,null,null,null,null]},
+];
+
+let cur=0;
+function render(){
+  const s=S[cur];
+  document.getElementById('sw-num').textContent='Step '+(cur+1)+' / '+S.length;
+  document.getElementById('sw-title').textContent=s.title;
+  document.getElementById('sw-eip').textContent=s.eip;
+  document.getElementById('sw-esp').textContent=s.esp;
+  document.getElementById('sw-ebp').textContent=s.ebp;
+  document.getElementById('sw-eax').textContent=s.eax;
+  document.getElementById('sw-desc').textContent=s.desc;
+  document.getElementById('sw-prev').disabled=cur===0;
+  document.getElementById('sw-next').disabled=cur===S.length-1;
+
+  const dots=document.getElementById('sw-dots');
+  dots.innerHTML='';
+  S.forEach((_,i)=>{
+    const d=document.createElement('div');
+    d.className='sw-dot';
+    d.style.background=i===cur?'var(--color-text-primary)':'var(--color-border-secondary)';
+    dots.appendChild(d);
+  });
+
+  const rowsEl=document.getElementById('sw-rows');
+  rowsEl.innerHTML='';
+  for(let i=0;i<8;i++){
+    const c=s.cells[i];
+    const isE=s.er===i, isB=s.br===i;
+    let ptxt='',pcol='';
+    if(isB&&isE){ptxt='EBP=ESP→';pcol=dk?'#AFA9EC':'#7F77DD';}
+    else if(isE){ptxt='ESP→';    pcol=dk?'#F7C1C1':'#A32D2D';}
+    else if(isB){ptxt='EBP→';   pcol=dk?'#B5D4F4':'#185FA5';}
+    const[bg,bc,fc]=P[c?c.c:'empty'];
+    const row=document.createElement('div');
+    row.className='sw-crow';
+    row.innerHTML=`<div class="sw-ptr" style="color:${pcol}">${ptxt}</div><div class="sw-addr">0x${ADR[i]}</div><div class="sw-cell" style="background:${bg};border-color:${bc};color:${fc}">${c?c.v:''}</div><div class="sw-lbl">${c?c.l:''}</div>`;
+    rowsEl.appendChild(row);
+  }
+
+  const asmEl=document.getElementById('sw-asm');
+  asmEl.innerHTML='';
+  let activeEl=null;
+  ASM.forEach((line,i)=>{
+    const d=document.createElement('div');
+    d.className='sw-asmline'+(i===s.act?' act':'');
+    d.textContent=line||' ';
+    asmEl.appendChild(d);
+    if(i===s.act)activeEl=d;
+  });
+  if(activeEl)setTimeout(()=>activeEl.scrollIntoView({block:'nearest',behavior:'smooth'}),60);
+}
+
+window.swM=function(d){cur=Math.max(0,Math.min(S.length-1,cur+d));render();};
+render();
+})();
+</script>

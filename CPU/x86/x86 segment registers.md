@@ -1,0 +1,17 @@
+| Seg register | function                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CS           | Code segment register stores the base location of the code section (.text section); the CPU fetches instructions through CS:EIP.                                                   |
+| DS           | Data segment register stores the default location for variables (.data section) which is used for data access.                                                      |
+| ES           | Extra segment register which is used during string operations.                                                                                                      |
+| SS           | Stack segment register stores the base location of the stack segment and is used when implicitly using the stack pointer or when explicitly using the base pointer. |
+| FS           | Extra segment register.                                                                                                                                             |
+| GS           | Extra segment register.                                                                                                                                             |
+Each of these segments are 16bits and contains the pointer to the start of the memory-specific segment.
+
+The CS register contains the pointer to the code segment in memory. The code segment is where the instruction codes are stored in memory. The processor retrieves instruction codes from memory based on the CS register value and an offset value contained in the instruction pointer (EIP) register. Keep in mind that a program cannot load CS with a `mov`. The processor assigns its values as the program is assigned a memory space.
+
+The DS, ES, FS and GS segment registers are all used to point to data segments. Each of the four separate data segments help the program separate data elements to ensure that they do no overlap. The program loads the data segment registers with the appropriate pointer value for the segments and then reference individual memory locations using an offset value.
+
+The stack segment register (SS) is used to point to the stack segment. The stack contains data values passed to functions and procedures within the program.
+
+Segment registers are mostly managed by the operating system: user code can read them (`mov ax, ds`) and can load DS/ES/FS/GS, but only with selectors the OS set up in the GDT/LDT; CS changes only through far jumps/calls/returns and interrupts. When working in the protected mode flat model (x86 architecture which is 32-bit), your program runs and receives a 4GB address space to which any 32-bit register can potentially address any of the four billion memory locations except for those protected areas defined by the operating system. Physical memory may be larger than 4GB however a 32-bit register can only express 4,294,967,296 different locations. If you have more than 4GB of physical memory, each process still sees a 4GB virtual address space; mapping it onto physical memory is done by **paging** (PAE allows up to 64GB physical on 32-bit), not by the segment registers. In the flat model all segments have base 0 and limit 4GB.
