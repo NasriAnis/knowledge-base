@@ -82,8 +82,8 @@ print(as_dict()["two"])
 ```
 other example :
 ```
-user_list = [ {"username" : "anis", "email" : "anisnasri322@gmail.com"},
-             {"username" : "asma", "email" : "asmanasri322@gmail.com"} ]
+user_list = [ {"username" : "anis", "email" : "322@gmail.com"},
+             {"username" : "asma", "email" : "322@gmail.com"} ]
 
 def user_serarch(username, users):
     for user in users:
@@ -96,8 +96,8 @@ user_serarch("anis", user_list)
 ```
 - other way to return a none value :
 ```
-user_list = [ {"username" : "anis", "email" : "anisnasri322@gmail.com"},
-             {"username" : "asma", "email" : "asmanasri322@gmail.com"} ]
+user_list = [ {"username" : "anis", "email" : "322@gmail.com"},
+             {"username" : "asma", "email" : "322@gmail.com"} ]
 
 def user_serarch(username, users):
     for user in users:
