@@ -21,7 +21,7 @@ My notes on how computers work: CPU internals, operating systems, programming an
 - **In Obsidian:** clone the repo and open the folder as a vault. No plugins are needed. [How to use this vault](How%20to%20use%20this%20vault.md) explains how it is organised.
 - `#todo` marks an unfinished note and `#check` a fact I still need to verify.
 
-PDFs and videos are not included in the repo, so links to them only work on my machine.
+PDFs are not included in the repo, so links to them only work on my machine. My screen recordings are included, in [Files/Attachments](Files/Attachments).
 
 ## Sources
 Much of this comes from [OpenSecurityTraining2](https://p.ost2.fyi/courses), [pwn.college](https://pwn.college/), the CSAPP book and the [PortSwigger Web Security Academy](https://portswigger.net/web-security). Many Security+ notes started from Medjber Abderrahim's SY0-701 notes, shared under the [MIT license](Files/PDFs/SY0-701-Notes%20LICENSE).
