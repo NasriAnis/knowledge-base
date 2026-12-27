@@ -13,7 +13,6 @@ Start here. Each index lists all the notes of its topic, in reading order.
 
 ## Working on the vault
 - [How to use this vault](How%20to%20use%20this%20vault.md)
-- [To learn](Inbox/To%20learn.md): topics with no note yet
 - Unfinished notes: search `tag:#todo`
 - Facts to verify: search `tag:#check`
 
