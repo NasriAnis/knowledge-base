@@ -1,0 +1,19 @@
+name: Update site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Cloudflare to rebuild the site
+        env:
+          HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "The SITE_DEPLOY_HOOK secret is missing"; exit 1; fi
+          curl --fail --silent --show-error --retry 3 -o /dev/null -X POST "$HOOK"
