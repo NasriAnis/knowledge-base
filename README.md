@@ -2,6 +2,8 @@
 
 My notes on how computers work: CPU internals, operating systems, programming and security. I write them in [Obsidian](https://obsidian.md/) while I learn, so some are unfinished.
 
+Link : https://blog.nasrianis.workers.dev/learn/
+
 **Start at [Home](Home.md)**, or pick a topic:
 
 | Topic | What's inside |
